@@ -66,8 +66,8 @@ def load_fonts(ctk) -> None:
     for font in sorted(FONT_DIR.glob("*.ttf")):
         try:
             ctk.FontManager.load_font(str(font))
-        except Exception:  # noqa: BLE001 - a missing font must never stop the app
-            pass
+        except Exception as exc:  # noqa: BLE001 - a missing font must never stop the app
+            print(f"enigma: font {font.name} not loaded ({exc}); using a system font", file=sys.stderr)
 
 
 def apply(ctk) -> str:
