@@ -5,9 +5,9 @@ from tkinter import colorchooser, filedialog
 import customtkinter as ctk
 
 import enigma_core as core
+import enigma_theme as theme
 
-ctk.set_appearance_mode("Dark")
-ctk.set_default_color_theme("blue")
+theme.apply(ctk)
 
 KINDS = ("Text / URL", "Wi-Fi", "Contact", "E-mail")
 
@@ -22,9 +22,18 @@ class ProjectEnigma(ctk.CTk):
         self.data = ""
         self.style = core.Style()
 
-        ctk.CTkLabel(self, text="PROJECT ENIGMA", font=("Roboto", 24, "bold")).pack(pady=(18, 6))
-        self.kind = ctk.CTkSegmentedButton(self, values=list(KINDS), command=self.show_fields)
+        self.theme_btn = ctk.CTkButton(self, width=92, height=28, corner_radius=999, border_width=1,
+                                       fg_color="transparent", hover_color=theme.SURFACE,
+                                       border_color=theme.BORDER, text_color=theme.TEXT,
+                                       font=(theme.MONO, 11, "bold"), command=self.toggle_theme)
+        self.theme_btn.place(relx=1.0, x=-16, y=16, anchor="ne")
+        self.update_theme_label()
+
+        ctk.CTkLabel(self, text="FA SOFTWARE", font=(theme.MONO, 11), text_color=theme.MUTED).pack(pady=(52, 0))
+        ctk.CTkLabel(self, text="PROJECT ENIGMA", font=(theme.SANS, 30, "bold")).pack(pady=(0, 12))
+        self.kind = ctk.CTkSegmentedButton(self, values=list(KINDS), command=self.on_kind, font=(theme.SANS, 13))
         self.kind.set(KINDS[0])
+        self.paint_segments()
         self.kind.pack(pady=6)
 
         self.fields_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -34,18 +43,59 @@ class ProjectEnigma(ctk.CTk):
 
         options = ctk.CTkFrame(self, fg_color="transparent")
         options.pack(pady=6)
-        self.fg_btn = ctk.CTkButton(options, text="Colour", width=110, command=lambda: self.pick("fg"))
-        self.bg_btn = ctk.CTkButton(options, text="Background", width=110, command=lambda: self.pick("bg"))
-        self.logo_btn = ctk.CTkButton(options, text="Logo…", width=110, command=self.pick_logo)
+        secondary = dict(width=110, fg_color="transparent", hover_color=theme.SURFACE, border_width=1,
+                         border_color=theme.BORDER, text_color=theme.TEXT)
+        self.fg_btn = ctk.CTkButton(options, text="Colour", command=lambda: self.pick("fg"), **secondary)
+        self.bg_btn = ctk.CTkButton(options, text="Background", command=lambda: self.pick("bg"), **secondary)
+        self.logo_btn = ctk.CTkButton(options, text="Logo…", command=self.pick_logo, **secondary)
         for b in (self.fg_btn, self.bg_btn, self.logo_btn):
             b.pack(side="left", padx=4)
 
-        ctk.CTkButton(self, text="Generate QR", command=self.generate, width=220).pack(pady=8)
+        ctk.CTkButton(self, text="Generate QR", command=self.generate, width=220, height=40,
+                      font=(theme.SANS, 14, "bold")).pack(pady=8)
         self.preview = ctk.CTkLabel(self, text="")
         self.preview.pack(pady=8)
-        self.save_btn = ctk.CTkButton(self, text="Save as PNG / SVG…", command=self.save, width=220, fg_color="green")
-        self.status = ctk.CTkLabel(self, text="Ready", text_color="gray")
-        self.status.pack(side="bottom", pady=10)
+        self.save_btn = ctk.CTkButton(self, text="Save as PNG / SVG…", command=self.save, width=220, height=40,
+                                      font=(theme.SANS, 14, "bold"))
+        self.status = ctk.CTkLabel(self, text="", corner_radius=10)
+        self.status.pack(side="bottom", pady=12)
+        self.set_status("Ready")
+
+    # --- look -----------------------------------------------------------------------------
+    def set_status(self, text, state="normal"):
+        """normal = grey, ok = text colour with a tick, error = inverted fill, bold and '!!'."""
+        if state == "error":
+            self.status.configure(text=f"!! {text}", fg_color=theme.TEXT, text_color=theme.INVERSE,
+                                  font=(theme.MONO, 12, "bold"), padx=10)
+        elif state == "ok":
+            self.status.configure(text=f"✓ {text}", fg_color="transparent", text_color=theme.TEXT,
+                                  font=(theme.MONO, 12), padx=0)
+        else:
+            self.status.configure(text=text, fg_color="transparent", text_color=theme.MUTED,
+                                  font=(theme.MONO, 12), padx=0)
+
+    def on_kind(self, kind):
+        self.paint_segments()
+        self.show_fields(kind)
+
+    def paint_segments(self):
+        """The selected segment is filled with the text colour, so its label takes the inverse colour."""
+        current = self.kind.get()
+        for value, button in getattr(self.kind, "_buttons_dict", {}).items():
+            button.configure(text_color=theme.INVERSE if value == current else theme.TEXT)
+
+    def current_mode(self):
+        return ctk.get_appearance_mode().lower()
+
+    def update_theme_label(self):
+        target = "light" if self.current_mode() == "dark" else "dark"
+        self.theme_btn.configure(text=f"◐ {target.upper()}")
+
+    def toggle_theme(self):
+        target = "light" if self.current_mode() == "dark" else "dark"
+        ctk.set_appearance_mode(target)
+        theme.save_mode(target)
+        self.update_theme_label()
 
     # --- form -----------------------------------------------------------------------------
     def show_fields(self, kind):
@@ -81,12 +131,12 @@ class ProjectEnigma(ctk.CTk):
         colour = colorchooser.askcolor(title="Choose a colour")[1]
         if colour:
             setattr(self.style, which, colour)
-            self.status.configure(text=f"{'Colour' if which == 'fg' else 'Background'}: {colour}", text_color="white")
+            self.set_status(f"{'Colour' if which == 'fg' else 'Background'}: {colour}")
 
     def pick_logo(self):
         path = filedialog.askopenfilename(filetypes=[("Images", "*.png *.jpg *.jpeg *.webp")])
         self.style.logo = path or None
-        self.status.configure(text=f"Logo: {path}" if path else "No logo", text_color="white")
+        self.set_status(f"Logo: {path}" if path else "No logo")
 
     # --- actions --------------------------------------------------------------------------
     def generate(self):
@@ -94,12 +144,12 @@ class ProjectEnigma(ctk.CTk):
             self.data = self.payload()
             self.image = core.make_qr(self.data, self.style)
         except (ValueError, OSError) as exc:
-            self.status.configure(text=str(exc), text_color="red")
+            self.set_status(str(exc), "error")
             return
         preview = ctk.CTkImage(light_image=self.image, dark_image=self.image, size=(300, 300))
         self.preview.configure(image=preview, text="")
         self.save_btn.pack(pady=8)
-        self.status.configure(text="QR code generated.", text_color="white")
+        self.set_status("QR code generated.", "ok")
 
     def save(self):
         if self.image is None:
@@ -116,9 +166,9 @@ class ProjectEnigma(ctk.CTk):
                     fh.write(core.make_svg(self.data, self.style))
             else:
                 self.image.save(path)
-            self.status.configure(text=f"Saved: {path}", text_color="#00FF00")
+            self.set_status(f"Saved: {path}", "ok")
         except (ValueError, OSError) as exc:
-            self.status.configure(text=f"Save error: {exc}", text_color="red")
+            self.set_status(f"Save error: {exc}", "error")
 
 
 if __name__ == "__main__":
