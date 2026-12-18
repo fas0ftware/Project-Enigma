@@ -30,7 +30,7 @@ class PayloadTests(unittest.TestCase):
 
     def test_vcard(self):
         card = core.vcard_payload("Ada; Lovelace", phone="+44 (20) 7946-0000", email="ada@example.com", org="A, B")
-        self.assertIn("FN:Ada\; Lovelace", card)
+        self.assertIn("FN:Ada\\; Lovelace", card)
         self.assertIn("TEL;TYPE=CELL:+442079460000", card)
         self.assertIn("ORG:A\\, B", card)
         self.assertTrue(card.startswith("BEGIN:VCARD") and card.endswith("END:VCARD"))
